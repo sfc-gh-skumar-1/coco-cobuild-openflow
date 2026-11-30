@@ -9,6 +9,10 @@ Deploys one connector per pod using the code in this skill's `scripts/` and `ass
 `<SKILL_DIR>` = directory of this file.
 
 ## Rules (and why)
+- **File locations are fixed, relative to the repo root (the opened project folder):**
+  `pods/<pod>/pod.yaml` (+ the driver JAR in `pods/pod01/`), rendered output in `build/<pod>/`.
+  `deploy_pod.sh` looks for the JAR next to `pod.yaml` and in `pods/pod01/`, and `build/` is
+  gitignored, so files written anywhere else break the deploy or get committed by mistake.
 - **Secrets by reference only.** Values never go in files, chat, or command lines that get logged;
   the user runs the `CREATE SECRET` statement themselves. Config uses `SECRET_REFERENCE`.
 - **Touch only this pod's connector** (`<PREFIX><POD>_MYSQL_CDC`). Other connectors may be live

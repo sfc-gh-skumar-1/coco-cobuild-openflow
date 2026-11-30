@@ -29,23 +29,64 @@ connector into a repeatable, prompt-driven way to onboard tenants/pods.
 
 ### B. Confirm your access (with your Snowflake admin)
 
-2. Ask your admin to confirm that your role has the following. If something is missing, we write it down during
-   the session instead of working around it.
+2. Your role needs the privileges below. If something is missing, we write it down during the session
+   instead of working around it.
 
    | Need | Why |
    |---|---|
    | `USAGE` on the Openflow database/schema, `CREATE OPENFLOW CONNECTOR` on the schema | Deploy connectors as code |
    | `USAGE`, `OPERATE`, `MONITOR` on the Openflow runtime | Start, stop and wait on connectors |
-   | `CREATE DATABASE` (or an existing destination DB per pod) | Tenant destination databases |
-   | `CREATE SECRET` in a secrets schema, and the ability to grant `READ` on it to the runtime's execute-as role | One secret per pod |
-   | `USAGE` on a warehouse | Merge tasks and queries |
-   | Network access from Snowflake to your machine's region (VPN or network policy, if your account uses one) | Logging in from CoCo and `snow` |
+   | `CREATE DATABASE` on the account (or an existing destination DB per pod) | Tenant destination databases |
+   | A secrets schema you own (or `CREATE SECRET` on it) | One secret per pod, and granting `READ` on it to the runtime role |
+   | `USAGE` on a warehouse, for you **and** the runtime's execute-as role | Merge tasks and queries |
+   | *(Optional)* `USAGE` on the runtime's external access integrations | Lets the skill check the DCP network rule itself; otherwise it reports "unverified" |
+   | Network access to Snowflake (VPN or network policy, if your account uses one) | Logging in from CoCo and `snow` |
 
-   Check what you can see:
+   **2a. Check it yourself** (in Snowsight or `snow sql`, with your role):
    ```sql
-   SHOW OPENFLOW RUNTIMES IN SCHEMA <OF_DB>.<OF_SCHEMA>;
-   SHOW OPENFLOW CONNECTORS IN SCHEMA <OF_DB>.<OF_SCHEMA>;
+   SHOW GRANTS TO ROLE <YOUR_ROLE>;
+   -- Look for these rows (granted_on | privilege | name):
+   --   SCHEMA            | USAGE, CREATE OPENFLOW CONNECTOR | <OF_DB>.<OF_SCHEMA>
+   --   OPENFLOW RUNTIME  | USAGE, OPERATE, MONITOR          | <OF_DB>.<OF_SCHEMA>.<RUNTIME>
+   --   ACCOUNT           | CREATE DATABASE
+   --   SCHEMA            | OWNERSHIP (or CREATE SECRET)     | <SECRET_DB>.<SECRET_SCHEMA>
+   --   WAREHOUSE         | USAGE                            | <WAREHOUSE>
+   SHOW OPENFLOW RUNTIMES IN SCHEMA <OF_DB>.<OF_SCHEMA>;    -- note execute_as_role and external_access_integrations
+   SHOW GRANTS ON WAREHOUSE <WAREHOUSE>;                     -- the execute_as_role should have USAGE
    ```
+
+   **2b. Anything missing? Send this to your admin.** Replace the `<...>` values and run it as a role that owns
+   these objects (typically the Openflow admin role or ACCOUNTADMIN). Every statement can safely be re-run.
+   ```sql
+   -- Openflow: deploy and operate connectors
+   GRANT USAGE ON DATABASE <OF_DB> TO ROLE <YOUR_ROLE>;
+   GRANT USAGE ON SCHEMA <OF_DB>.<OF_SCHEMA> TO ROLE <YOUR_ROLE>;
+   GRANT CREATE OPENFLOW CONNECTOR ON SCHEMA <OF_DB>.<OF_SCHEMA> TO ROLE <YOUR_ROLE>;
+   GRANT USAGE, OPERATE, MONITOR ON OPENFLOW RUNTIME <OF_DB>.<OF_SCHEMA>.<RUNTIME> TO ROLE <YOUR_ROLE>;
+
+   -- Destination databases, one per pod
+   GRANT CREATE DATABASE ON ACCOUNT TO ROLE <YOUR_ROLE>;
+
+   -- Secrets, one per pod (option A: a dedicated schema the role owns)
+   CREATE DATABASE IF NOT EXISTS <SECRET_DB>;
+   CREATE SCHEMA IF NOT EXISTS <SECRET_DB>.<SECRET_SCHEMA>;
+   GRANT OWNERSHIP ON SCHEMA <SECRET_DB>.<SECRET_SCHEMA> TO ROLE <YOUR_ROLE> COPY CURRENT GRANTS;
+   -- (option B: keep ownership, grant only what's needed)
+   -- GRANT USAGE ON DATABASE <SECRET_DB> TO ROLE <YOUR_ROLE>;
+   -- GRANT USAGE, CREATE SECRET ON SCHEMA <SECRET_DB>.<SECRET_SCHEMA> TO ROLE <YOUR_ROLE>;
+
+   -- Warehouse, for you and for the runtime's execute-as role
+   GRANT USAGE, OPERATE, MONITOR ON WAREHOUSE <WAREHOUSE> TO ROLE <YOUR_ROLE>;
+   GRANT USAGE ON WAREHOUSE <WAREHOUSE> TO ROLE <RUNTIME_EXECUTE_AS_ROLE>;
+
+   -- Optional: lets the pre-flight check verify the DCP network rule instead of "unverified"
+   -- GRANT USAGE ON INTEGRATION <RUNTIME_EAI> TO ROLE <YOUR_ROLE>;
+
+   GRANT ROLE <YOUR_ROLE> TO USER <YOUR_USER>;
+   ```
+   The skill itself creates each pod's destination database, secret grants and connector with your role, so
+   nothing else is needed from the admin per pod, **except** adding a new pod's Aurora hostname to the DCP
+   network rule if it isn't there yet.
 
 ### C. Install CoCo Desktop and connect
 
@@ -79,10 +120,17 @@ In CoCo, type:
 ```
 $adobe-cobuild-workshop start the co-build
 ```
-The skill asks for your connection, Openflow schema and starting module, then walks you through each module with the
-prompt to paste.
+The skill asks for your connection, Openflow schema and starting module. At each step it shows a
+**"Prompt to paste"**, the exact text to type next, and then checks that the step is done before moving on.
+You don't need anything else to follow along.
 
-## Prompt sheet
+## Prompt sheet (reference only)
+You **don't need this table during the workshop**: the skill gives you each prompt at the right time. Use it to:
+- jump straight to one module without running the guided flow (for example, rerun 3.4 later), or
+- see the whole session on one page before you start.
+
+Each prompt works by itself in a new CoCo chat in this repo folder.
+
 | Module | Prompt |
 |---|---|
 | 2 Baseline | `Using the openflow skill, inventory our Openflow deployment, runtime, and connectors, and summarize how the MySQL connector is configured.` |

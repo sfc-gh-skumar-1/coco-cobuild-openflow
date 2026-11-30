@@ -10,6 +10,11 @@ Facilitates the runbook modules in order. For every module: ask the questions, s
 The customer drives; you pair. Keep explanations short.
 
 ## Ground rules (explain once at the start)
+- All paths are relative to the repo root (the opened project folder). Pod config lives in
+  `pods/<pod>/` (`config.json`, driver JAR, `pod.yaml`); rendered files go to `build/<pod>/`. Create
+  `pods/` if it doesn't exist; don't put pod files anywhere else.
+- **Every step ends with a "Prompt to paste"**: show the next prompt as a quoted block, so the
+  customer always knows exactly what to type next.
 - Work only with the customer's own role. If something fails on privileges, **do not work
   around it** (no ACCOUNTADMIN, no alternate roles). Record it in `docs/workshop-log.md` as a
   missing prerequisite — that finding is valuable.
