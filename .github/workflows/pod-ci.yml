@@ -1,0 +1,64 @@
+# PR check (CI) for pod changes. Runs without a Snowflake connection: the lab/customer account
+# only accepts logins from its own network, so the real deploy (CD) runs after merge from `main`
+# (by the operator with CoCo, or a self-hosted runner inside the network).
+name: pod-ci
+on:
+  pull_request:
+    paths: ["pods/**", ".snowflake/cortex/skills/adobe-openflow-pod-onboard/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SKILL: .snowflake/cortex/skills/adobe-openflow-pod-onboard
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Find changed pods
+        id: pods
+        run: |
+          base="origin/${{ github.base_ref }}"
+          changed=$(git diff --name-only "$base"...HEAD -- 'pods/*/pod.yaml' | tr '\n' ' ')
+          echo "list=$changed" >> "$GITHUB_OUTPUT"
+          echo "Changed pod files: ${changed:-none}"
+
+      - name: No secret values in the change
+        run: |
+          base="origin/${{ github.base_ref }}"
+          # Added lines only. Placeholders like '<paste-from-vault>' are allowed.
+          hits=$(git diff "$base"...HEAD -U0 | grep '^+' | grep -v '^+++' \
+            | grep -inE "(password|secret_string|private_key|token)[\"' ]*[:=][ ]*['\"]?[^<'\" ]{4,}|BEGIN [A-Z ]*PRIVATE KEY" || true)
+          if [ -n "$hits" ]; then echo "::error::Possible secret value in the diff:"; echo "$hits"; exit 1; fi
+          echo "No secret values found."
+
+      - name: Validate, render and dry-run each changed pod
+        if: steps.pods.outputs.list != ''
+        run: |
+          base="origin/${{ github.base_ref }}"
+          for f in ${{ steps.pods.outputs.list }}; do
+            [ -f "$f" ] || { echo "$f deleted: removal is a manual, confirmed step (see the skill)"; continue; }
+            pod=$(python3 "$SKILL/scripts/render_config.py" "$f" --get pod_id)
+            python3 "$SKILL/scripts/render_config.py" "$f" "build/$pod/config.json" \
+              --sql "$SKILL/assets/tenant_objects.sql.tmpl" "build/$pod/tenant_objects.sql"
+            {
+              echo "## $pod ($f)"
+              echo "### Config change vs \`${{ github.base_ref }}\`"
+              if git cat-file -e "$base:$f" 2>/dev/null; then
+                git show "$base:$f" > /tmp/base_pod.yaml
+                python3 "$SKILL/scripts/render_config.py" /tmp/base_pod.yaml /tmp/base_config.json >/dev/null
+                echo '```diff'; diff -u /tmp/base_config.json "build/$pod/config.json" || true; echo '```'
+              else
+                echo "New pod: no previous config."
+              fi
+              echo "### Tenant SQL"; echo '```sql'; grep -v '^--' "build/$pod/tenant_objects.sql"; echo '```'
+              echo "### Deploy plan (offline dry run)"; echo '```'
+              bash "$SKILL/scripts/deploy_pod.sh" "$f" --offline
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "Plan written to the job summary."

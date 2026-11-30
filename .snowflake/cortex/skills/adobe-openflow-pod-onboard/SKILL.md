@@ -18,12 +18,24 @@ Deploys one connector per pod using the code in this skill's `scripts/` and `ass
 - **Touch only this pod's connector** (`<PREFIX><POD>_MYSQL_CDC`). Other connectors may be live
   production pods or someone else's work.
 - **No privilege workarounds.** If a statement fails on privileges, stop and report the missing grant.
+- **Every connector change goes through Git** (branch → PR with the `pod-ci` check → review →
+  merge → deploy from `main` → verify). **Load** `references/git-change-flow.md` whenever a
+  `pod.yaml` is created or changed. The deploy script refuses a real deploy from a branch or an
+  uncommitted `pod.yaml`, so Git always matches what is running.
+
+## Lifecycle at a glance
+```
+pre-flight → write pods/<pod>/pod.yaml on a branch → dry run → PR (CI check) → ✋ review
+  → merge to main → tenant SQL + deploy from main → verify RUNNING + live config + tables
+```
 
 ## Step 1: Intent
 **Ask:** Onboard new pod / Update existing pod config / Rotate pod secret / Remove pod.
-- Update → edit `pods/<pod>/pod.yaml` per the user's change, go to Step 5.
-- Rotate → user updates the secret value; then run Step 5 (deploy does `ADD LIVE VERSION FROM LAST`
-  + `COMMIT`; a plain restart fails with START_FAILED).
+- Update → Git change flow step 1 (branch), edit `pods/<pod>/pod.yaml` per the user's change, then
+  continue the flow from step 2. Skip Steps 2–4 below.
+- Rotate → user updates the secret value; then re-deploy from `main` (Git flow step 7: deploy does
+  `ADD LIVE VERSION FROM LAST` + `COMMIT`; a plain restart fails with START_FAILED). No PR is needed
+  because `pod.yaml` doesn't change; record the rotation in `docs/workshop-log.md`.
 - Remove → Step R.
 
 ## Step 2: Gather inputs
@@ -63,18 +75,19 @@ Environment defaults (confirm once): connection, `<OF_DB>.<OF_SCHEMA>`, runtime,
 
 **✋ Stop** if any ❌. Show the fix and who owns it. Continue only when the user says so.
 
-## Step 4: Generate files
-1. Write `pods/<pod>/pod.yaml` from `<SKILL_DIR>/assets/pod.example.yaml` with the inputs.
-2. Render tenant SQL: `python3 <SKILL_DIR>/scripts/render_config.py pods/<pod>/pod.yaml build/<pod>/config.json --sql <SKILL_DIR>/assets/tenant_objects.sql.tmpl build/<pod>/tenant_objects.sql`
-3. Show both. If the secret doesn't exist, show the `CREATE SECRET` statement with
+## Step 4: Generate files on a branch
+1. Git change flow step 1: `git checkout main && git pull && git checkout -b pod/<pod>-onboard`.
+2. Write `pods/<pod>/pod.yaml` from `<SKILL_DIR>/assets/pod.example.yaml` with the inputs.
+3. Render: `python3 <SKILL_DIR>/scripts/render_config.py pods/<pod>/pod.yaml build/<pod>/config.json --sql <SKILL_DIR>/assets/tenant_objects.sql.tmpl build/<pod>/tenant_objects.sql`
+4. Show both. If the secret doesn't exist, show the `CREATE SECRET` statement with
    `SECRET_STRING = '<paste-from-vault>'` and **ask the user to run it themselves**.
+5. Continue the Git change flow steps 2–6: dry run → PR → `pod-ci` check → ✋ review → merge.
 
-**✋ Approval gate:** "Create tenant objects and deploy connector `<NAME>`? (Yes/No/Modify)"
-
-## Step 5: Deploy
+## Step 5: Deploy from main
+After the merge (`git checkout main && git pull`), **✋ approval gate:**
+"Create tenant objects and deploy connector `<NAME>` from main? (Yes/No)"
 ```bash
 snow sql -c <CONN> -f build/<pod>/tenant_objects.sql
-bash <SKILL_DIR>/scripts/deploy_pod.sh pods/<pod>/pod.yaml --dry-run
 bash <SKILL_DIR>/scripts/deploy_pod.sh pods/<pod>/pod.yaml
 ```
 The script handles the known ordering traps: waits for stable **before** PUT (else "Live version
@@ -84,14 +97,16 @@ JDBC driver JAR: the script looks in `pods/<pod>/` then `pods/pod01/` — ask th
 
 ## Step 6: Verify
 - `SHOW OPENFLOW CONNECTORS LIKE '<NAME>'` → RUNNING. START_FAILED → recheck pre-flight 3 & 4 first.
+- Live config matches `build/<pod>/config.json` (Git change flow step 7).
 - After a few minutes: `SHOW SCHEMAS IN DATABASE <dest_db>`; `SHOW TABLES IN SCHEMA <dest_db>.<tenant>`;
   sample `SELECT COUNT(*)` on one table. Snapshot of large tables takes time — report progress, don't loop forever
   (check at most 5 times, ~1 min apart, then hand back).
 
 ## Step R: Remove pod (destructive — confirm by typing the connector name)
 `STOP` → wait STOPPED → `TERMINATE` → wait until status is no longer TERMINATING → `DROP OPENFLOW CONNECTOR`.
-Ask separately before dropping the destination database or secret.
+Ask separately before dropping the destination database or secret. Then remove `pods/<pod>/`
+through a PR so Git matches what is running.
 
 ## Output
-`pods/<pod>/pod.yaml`, `build/<pod>/config.json`, `build/<pod>/tenant_objects.sql`, a RUNNING
-connector, and a ✅/❌ summary appended to `docs/workshop-log.md`.
+`pods/<pod>/pod.yaml` merged to `main` via PR, `build/<pod>/config.json`, `build/<pod>/tenant_objects.sql`, a RUNNING
+connector, and a ✅/❌ summary (with the PR link) appended to `docs/workshop-log.md`.
