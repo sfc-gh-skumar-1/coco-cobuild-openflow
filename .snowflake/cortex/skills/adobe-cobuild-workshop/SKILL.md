@@ -47,7 +47,7 @@ currently running (if stopped, it's fine for inventory — do not start it witho
 > CDC user, secret name, included schemas/table pattern, destination database, schema
 > strategy, warehouse, merge schedule, runtime execute-as role, and external access integrations.
 
-Useful SQL if doing it directly:
+Useful SQL if doing it directly (read-only: run it yourself, don't ask the user how to run it):
 ```sql
 SHOW OPENFLOW RUNTIMES IN SCHEMA <OF_DB>.<OF_SCHEMA>;
 SHOW OPENFLOW CONNECTORS IN SCHEMA <OF_DB>.<OF_SCHEMA>;
@@ -88,8 +88,12 @@ python3 -c "import json,sys;a,b=(json.load(open(p)) for p in sys.argv[1:]);print
 
 ### 3.3 Deploy with code
 **Prompt to paste:**
-> Copy `deploy_pod.sh` and `tenant_objects.sql.tmpl` from the `adobe-openflow-pod-onboard` skill
-> into `scripts/`. Walk me through what each lifecycle step does before running anything.
+> Walk me through what each lifecycle step in the `adobe-openflow-pod-onboard` skill's
+> `deploy_pod.sh` does, then dry-run it for pod01.
+
+The deploy code already ships in this repo under the skill folder, so don't copy it: the script
+finds `render_config.py` and the template relative to its own location, and a copy elsewhere breaks.
+Below, `<DEPLOY>` = `.snowflake/cortex/skills/adobe-openflow-pod-onboard/scripts/deploy_pod.sh`.
 
 Explain the two paths the script picks automatically:
 - **New connector:** `CREATE ... FROM DEFINITION` → wait stable → PUT jar + config → `COMMIT` → wait → `START`
@@ -100,8 +104,8 @@ Explain the two paths the script picks automatically:
 **Ask:** "Which change should we make to pod01 via code?" Suggest: merge CRON
 `0 0/1 * * * ?` → `0 0/5 * * * ?`. Edit `pods/pod01/pod.yaml`, then:
 ```bash
-bash scripts/deploy_pod.sh pods/pod01/pod.yaml --dry-run   # review SQL
-bash scripts/deploy_pod.sh pods/pod01/pod.yaml             # apply
+bash <DEPLOY> pods/pod01/pod.yaml --dry-run   # review SQL
+bash <DEPLOY> pods/pod01/pod.yaml             # apply
 ```
 **✋ Approval gate** before the real run (it changes a live connector). Done when status is RUNNING
 and the downloaded live config shows the new CRON.
@@ -148,5 +152,5 @@ Summarize in `docs/workshop-log.md`: artifacts kept, privilege gaps found, pod #
   Module 4 adapt-or-use choice; any privilege failure (log it, ask how to proceed).
 
 ## Output
-`docs/poc-baseline.md`, `pods/<pod>/pod.yaml`, `scripts/deploy_pod.sh`, `docs/architecture-baseline.md`,
+`docs/poc-baseline.md`, `pods/<pod>/pod.yaml`, `docs/architecture-baseline.md`,
 `docs/workshop-log.md`, and an onboarded pod #2.

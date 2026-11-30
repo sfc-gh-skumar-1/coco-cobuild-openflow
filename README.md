@@ -88,7 +88,7 @@ prompt to paste.
 | 2 Baseline | `Using the openflow skill, inventory our Openflow deployment, runtime, and connectors, and summarize how the MySQL connector is configured.` |
 | 3.1 Capture | `Download the live config of <POC_CONNECTOR> into pods/pod01/ using the snow CLI.` |
 | 3.2 Template | `Turn pods/pod01/config.json into a reusable template and put pod01's values in pods/pod01/pod.yaml. Secrets must use SECRET_REFERENCE. Render it and prove it matches the original.` |
-| 3.3 Deploy | `Copy deploy_pod.sh into scripts/ and walk me through each lifecycle step, then dry-run it for pod01.` |
+| 3.3 Deploy | `Walk me through what each lifecycle step in the adobe-openflow-pod-onboard skill's deploy_pod.sh does, then dry-run it for pod01.` |
 | 3.4 Prove | `Change pod01's merge schedule to every 5 minutes through the script, not the UI, and confirm it's back to RUNNING.` |
 | 4 Adapt | `Using the skill-development skill, adapt adobe-openflow-pod-onboard to our environment.` |
 | 4 Onboard | `$adobe-openflow-pod-onboard onboard pod02` |
