@@ -44,6 +44,9 @@ Environment defaults (confirm once): connection, `<OF_DB>.<OF_SCHEMA>`, runtime,
    `VALUE_LIST` contains `<endpoint>:<port>`. Missing → START_FAILED later; the fix needs an admin.
    If the role cannot describe these, mark ⚠️ "unverified" and tell the user to confirm.
 4. **Secret** exists (`DESCRIBE SECRET`) and runtime role has READ (`SHOW GRANTS ON SECRET`).
+   New secrets get READ plus USAGE on their database/schema from the tenant SQL.
+4b. **Warehouse:** `SHOW GRANTS ON WAREHOUSE <wh>` shows USAGE for the runtime role. The pod role
+   usually can't grant this (admin-owned), so if it's missing it's an admin fix, not a skill step.
 5. **Source binlog** (Snowflake cannot query MySQL directly). Give the user this to run on Aurora
    and paste back the output:
    ```sql

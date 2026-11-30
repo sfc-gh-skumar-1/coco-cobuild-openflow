@@ -32,6 +32,10 @@ def load_pod(path):
         if not re.fullmatch(r"[A-Za-z0-9_$]+", s):
             sys.exit(f"invalid schema name: {s!r}")
     vals["table_pattern"] = "(" + "|".join(schemas) + r")\..*"
+    parts = vals["secret_fqn"].split(".")
+    if len(parts) != 3:
+        sys.exit(f"secret_fqn must be DB.SCHEMA.NAME, got {vals['secret_fqn']!r}")
+    vals["secret_db"], vals["secret_schema"] = parts[0], parts[1]
     return vals
 
 
