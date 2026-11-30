@@ -42,7 +42,8 @@ connector into a repeatable, prompt-driven way to onboard tenants/pods.
    | *(Optional)* `USAGE` on the runtime's external access integrations | Lets the skill check the DCP network rule itself; otherwise it reports "unverified" |
    | Network access to Snowflake (VPN or network policy, if your account uses one) | Logging in from CoCo and `snow` |
 
-   **2a. Check it yourself** (in Snowsight or `snow sql`, with your role):
+   <details><summary><b>2a. Check it yourself</b> (in Snowsight or <code>snow sql</code>, with your role)</summary>
+
    ```sql
    SHOW GRANTS TO ROLE <YOUR_ROLE>;
    -- Look for these rows (granted_on | privilege | name):
@@ -55,7 +56,11 @@ connector into a repeatable, prompt-driven way to onboard tenants/pods.
    SHOW GRANTS ON WAREHOUSE <WAREHOUSE>;                     -- the execute_as_role should have USAGE
    ```
 
-   **2b. Anything missing? Send this to your admin.** Replace the `<...>` values and run it as a role that owns
+   </details>
+
+   <details><summary><b>2b. Anything missing? Send this to your admin</b></summary>
+
+   Replace the `<...>` values and run it as a role that owns
    these objects (typically the Openflow admin role or ACCOUNTADMIN). Every statement can safely be re-run.
    ```sql
    -- Openflow: deploy and operate connectors
@@ -84,6 +89,9 @@ connector into a repeatable, prompt-driven way to onboard tenants/pods.
 
    GRANT ROLE <YOUR_ROLE> TO USER <YOUR_USER>;
    ```
+
+   </details>
+
    The skill itself creates each pod's destination database, secret grants and connector with your role, so
    nothing else is needed from the admin per pod, **except** adding a new pod's Aurora hostname to the DCP
    network rule if it isn't there yet.
