@@ -1,0 +1,21 @@
+# One file per pod. Flat key: value only (no nesting). No secret values here, ever.
+# Fill pod01 from your POC connector's live config; copy this file for each new pod.
+pod_id: pod01
+connection: <snow_cli_connection>    # snow CLI connection name
+of_db: <OF_DB>
+of_schema: <OF_SCHEMA>
+runtime: <RUNTIME>
+connector_definition: OPENFLOW_MYSQL_CDC
+connector_name: <PREFIX>POD01_MYSQL_CDC
+display_name: pod01 MySQL CDC
+endpoint: <aurora-cluster-writer-endpoint>   # host only, no jdbc:// or port
+port: 3306
+cdc_user: <cdc_user>
+secret_fqn: <SECRET_DB>.<SECRET_SCHEMA>.POD01_MYSQL_CDC_PWD
+include_schemas: tenant_001,tenant_002        # comma list of source schemas
+dest_database: <PREFIX>POD01_DB
+warehouse: <WAREHOUSE>
+merge_cron: 0 0/1 * * * ?
+driver_jar: mariadb-java-client-3.5.3.jar
+owner_role: <OWNER_ROLE>             # role that owns pod objects
+runtime_role: <RUNTIME_EXECUTE_AS_ROLE>   # runtime execute_as_role; needs READ on the secret

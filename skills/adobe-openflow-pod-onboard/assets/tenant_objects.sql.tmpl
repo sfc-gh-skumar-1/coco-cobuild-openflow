@@ -1,0 +1,10 @@
+-- Idempotent Snowflake objects for {{pod_id}}. Run as {{owner_role}}.
+-- The secret itself is NOT created here: the operator creates it with the real value from the vault:
+--   CREATE SECRET IF NOT EXISTS {{secret_fqn}} TYPE = PASSWORD
+--     USERNAME = '{{cdc_user}}' PASSWORD = '<paste-from-vault>';
+USE ROLE {{owner_role}};
+CREATE DATABASE IF NOT EXISTS {{dest_database}} COMMENT = 'Openflow CDC destination for {{pod_id}}';
+GRANT USAGE ON DATABASE {{dest_database}} TO ROLE {{runtime_role}};
+GRANT CREATE SCHEMA ON DATABASE {{dest_database}} TO ROLE {{runtime_role}};
+GRANT USAGE ON WAREHOUSE {{warehouse}} TO ROLE {{runtime_role}};
+GRANT READ ON SECRET {{secret_fqn}} TO ROLE {{runtime_role}};
